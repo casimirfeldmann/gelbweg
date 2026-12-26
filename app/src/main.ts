@@ -93,9 +93,11 @@ function say(message: string): void {
   toastTimer = window.setTimeout(() => (toast.hidden = true), 3000);
 }
 
+// Listen before reading the marks: the map can finish loading first, and "load" fires only once.
+const mapLoaded = map.once("load");
 const marks = await Marks.open();
 void navigator.storage?.persist?.();
-await map.once("load");
+await mapLoaded;
 
 function redraw(): void {
   const pieces = marks.all();
