@@ -31,7 +31,7 @@ jobs:
         with:
           path: |
             data/out/trails.pmtiles
-            data/out/stretches
+            data/out/cells
           key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
           restore-keys: tiles-${{ hashFiles('pipeline/build.py') }}-
 
@@ -56,7 +56,7 @@ jobs:
         with:
           path: |
             data/out/trails.pmtiles
-            data/out/stretches
+            data/out/cells
           key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
 
       - uses: actions/setup-node@v7
@@ -69,7 +69,7 @@ jobs:
         working-directory: app
         run: |
           mkdir -p public
-          cp -r ../data/out/trails.pmtiles ../data/out/stretches public/
+          cp -r ../data/out/trails.pmtiles ../data/out/cells public/
           npm ci
           npm run build
 

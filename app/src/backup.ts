@@ -25,7 +25,12 @@ function isPiece(p: unknown): p is Piece {
 }
 
 export async function readBackup(file: File): Promise<Piece[]> {
-  const data = JSON.parse(await file.text());
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch {
+    throw new Error("not a GPX file or a Gelbweg backup");
+  }
   if (data?.app !== "gelbweg" || data.version !== 1 || !Array.isArray(data.pieces)) {
     throw new Error("Not a Gelbweg backup");
   }

@@ -3,10 +3,11 @@ import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
-import { exportMarks, readBackup } from "./backup";
+import { exportMarks } from "./backup";
 import { isCovered, smooth, type Point } from "./brush";
+import { addCells, loadCells } from "./cells";
+import { setUpImport } from "./importing";
 import { Marks } from "./marks";
-import { loadStretch } from "./stretches";
 
 const MIN_MARK_ZOOM = 12;
 const MIN_STROKE_PX = 16; // shorter strokes are taps or jitter, and do nothing
@@ -82,7 +83,6 @@ map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }));
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const undoButton = element<HTMLButtonElement>("undo");
-const fileInput = element<HTMLInputElement>("file");
 const toast = element("toast");
 
 let toastTimer = 0;
@@ -237,40 +237,43 @@ function paint(points: Point[], erase: boolean): void {
   }
 
   // Collect the visible parts of every piece, then keep those the stroke ran along.
-  type Visible = { stretch: number; parts: Point[][] };
-  const pieces = new Map<number, Visible>();
+  const pieces = new Map<number, { parts: Point[][]; lines: number[][][] }>();
   for (const feature of map.queryRenderedFeatures({ layers: ["trails"] })) {
     const g = feature.geometry;
     const lines =
       g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
-    const { pid, stretch } = feature.properties;
-    const piece: Visible = pieces.get(pid) ?? { stretch, parts: [] };
+    const piece = pieces.get(feature.properties.pid) ?? { parts: [], lines: [] };
     piece.parts.push(...lines.map(project));
-    pieces.set(pid, piece);
+    piece.lines.push(...lines);
+    pieces.set(feature.properties.pid, piece);
   }
-  const chosen = [...pieces]
-    .filter(([, piece]) => isCovered(piece.parts, points))
-    .map(([pid, piece]) => ({ pid, stretch: piece.stretch }));
+  const chosen = [...pieces].filter(([, piece]) => isCovered(piece.parts, points));
   if (chosen.length === 0) return;
 
   change(async () => {
-    const pids = new Set(chosen.map((c) => c.pid));
-    const stretches = await Promise.all([...new Set(chosen.map((c) => c.stretch))].map(loadStretch));
-    await marks.add(stretches.flat().filter((p) => pids.has(p.pid)));
+    const pids = new Set(chosen.map(([pid]) => pid));
+    const cells = new Set<string>();
+    for (const [, piece] of chosen) for (const line of piece.lines) for (const c of line) addCells(cells, c);
+    const found = (await loadCells(cells)).filter((p) => pids.has(p.pid));
+    if (found.length < pids.size) throw new Error("Trail data is out of date, reload the page");
+    await marks.add(found);
   });
 }
 
 undoButton.addEventListener("click", () => change(() => marks.undo()));
 element("export").addEventListener("click", () => exportMarks(marks.all()));
-element("import").addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", () => {
-  const file = fileInput.files?.[0];
-  fileInput.value = "";
-  if (!file) return;
-  change(async () => {
-    const added = await marks.add(await readBackup(file));
-    say(`Imported ${added} new pieces`);
-  });
+setUpImport(map, marks, change, say);
+
+const confirmClear = element<HTMLDialogElement>("confirm-clear");
+element("clear").addEventListener("click", () => {
+  if (marks.all().length === 0) return say("Nothing to clear");
+  element("clear-km").textContent = element("total").textContent;
+  confirmClear.returnValue = ""; // closing with the back button must not reuse the last answer
+  confirmClear.showModal();
+});
+confirmClear.addEventListener("close", () => {
+  // Recorded like any other change, so Undo brings everything back until the app is closed.
+  if (confirmClear.returnValue === "clear") change(() => marks.remove(marks.all()));
 });
 
 redraw();

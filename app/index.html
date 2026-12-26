@@ -11,7 +11,22 @@
   <body>
     <div id="map"></div>
     <div id="toast" role="status" hidden></div>
-    <nav>
+    <dialog id="confirm-clear">
+      <form method="dialog">
+        <p><b>Clear all walked trails?</b></p>
+        <p>All marks on this device will be removed (<span id="clear-km"></span>). Export first if you want a backup.</p>
+        <div>
+          <button value="cancel" autofocus>Cancel</button>
+          <button value="clear" class="danger">Clear all</button>
+        </div>
+      </form>
+    </dialog>
+    <section id="review" hidden>
+      <p><span class="swatch sure"></span>Matched: <b id="sure-km"></b></p>
+      <label><input id="doubtful" type="checkbox" /><span class="swatch doubtful"></span>Include doubtful: <b id="doubtful-km"></b></label>
+      <div><button id="cancel">Cancel</button><button id="save">Save</button></div>
+    </section>
+    <nav id="nav">
       <div class="modes" role="group" aria-label="Mode">
         <button data-mode="move" aria-pressed="true">Move</button>
         <button data-mode="mark" aria-pressed="false">Mark</button>
@@ -21,7 +36,8 @@
       <button id="undo" disabled>Undo</button>
       <button id="export">Export</button>
       <button id="import">Import</button>
-      <input id="file" type="file" accept=".json,application/json" hidden />
+      <button id="clear">Clear</button>
+      <input id="file" type="file" multiple hidden />
     </nav>
     <script type="module" src="/src/main.ts"></script>
   </body>

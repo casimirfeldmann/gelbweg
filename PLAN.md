@@ -34,8 +34,9 @@ No backend, no accounts. Online use only.
 - **Move** (default): drag to pan, so browsing can't change marks.
 - **Mark and Erase:** drag along trails with one finger to paint the pieces; two fingers
   move the map. With a mouse, right-drag moves the map in every mode.
-- **GPX import:** many files at once. Marks the pieces that lie mostly within about 25 m
-  of a track. Review on the map before saving, with doubtful matches flagged.
+- **GPX import:** many files at once, tracks or routes. A piece is matched when at least 80%
+  of it is within 25 m of a track running the same way. Partial or loose matches are
+  shown as doubtful and left out unless ticked. Review on the map, then save.
 - **Undo** for every change.
 - **Display:** walked in a strong contrasting colour, unwalked visible but subtle.
 - **Coverage:** walked km / total km per canton and municipality.
@@ -57,8 +58,8 @@ No backend, no accounts. Online use only.
   longest 31 km.
 - Display tiles (PMTiles, zoom 8-14): 189 MB. The phone only fetches the tiles in view.
 - The few slivers that shared an ID are re-hashed, so IDs are unique.
-- Stretch index for marking: 2048 JSON files, 232 MB. With the tiles the site is about
-  420 MB of the 1 GB GitHub Pages limit.
+- Piece geometry for the app: 2,930 files by grid cell, 238 MB. With the tiles the site
+  is about 430 MB of the 1 GB GitHub Pages limit.
 - Milestone 2 screenshots show no obvious trails missing at zoom 8 or 9. Trails are hidden
   below zoom 8.
 - The tiles are too big to commit, so the deploy workflow builds and caches them.

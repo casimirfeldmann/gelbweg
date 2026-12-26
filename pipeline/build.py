@@ -7,7 +7,7 @@
     uv run pipeline/build.py
 
 Expects the unzipped GeoPackages in data/trails and data/boundaries.
-Writes data/out/pieces.gpkg (WGS84), coverage.json, trails.pmtiles and stretches/*.json.
+Writes data/out/pieces.gpkg (WGS84), coverage.json, trails.pmtiles and cells/*.json.
 """
 
 import hashlib
@@ -28,7 +28,7 @@ BOUNDS = ROOT / "data/boundaries/swissBOUNDARIES3D.gpkg"
 OUT = ROOT / "data/out"
 
 MAX_PIECE_M = 100.0
-SHARDS = 2048  # must match app/src/stretches.ts
+CELL_LON, CELL_LAT = 0.05, 0.035  # about 4 km; must match app/src/cells.ts
 CATEGORIES = {"Wanderweg": 1, "Bergwanderweg": 2, "Alpinwanderweg": 3}
 
 
@@ -174,19 +174,22 @@ def make_unique(ids):
         ids[i] = pid
 
 
-def write_stretches(geoms, ids, stretch, category, municipality, length):
-    """Index for the app: all pieces of a stretch, in files named by stretch modulo SHARDS."""
-    shards = defaultdict(lambda: defaultdict(list))
-    for g, pid, s, cat, bfs, metres in zip(geoms, ids, stretch, category, municipality, length):
+def write_cells(geoms, ids, category, municipality, length):
+    """Piece geometry for the app, in files by grid cell. A piece goes by its first point."""
+    cells = defaultdict(list)
+    for g, pid, cat, bfs, metres in zip(geoms, ids, category, municipality, length):
         coords = np.round(shapely.get_coordinates(g), 6).tolist()
-        shards[s % SHARDS][s].append([pid, round(float(metres), 1), cat, bfs, coords])
-    folder = OUT / "stretches"
+        lon, lat = coords[0]
+        key = f"{math.floor(lon / CELL_LON)}_{math.floor(lat / CELL_LAT)}"
+        cells[key].append([pid, round(float(metres), 1), cat, bfs, coords])
+    folder = OUT / "cells"
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
-    for n, content in shards.items():
-        (folder / f"{n}.json").write_text(json.dumps(content, separators=(",", ":")))
-    size = sum(f.stat().st_size for f in folder.iterdir())
-    print(f"stretches/: {len(shards):,} files, {size / 1e6:,.1f} MB")
+    for key, rows in cells.items():
+        (folder / f"{key}.json").write_text(json.dumps(rows, separators=(",", ":")))
+    sizes = [f.stat().st_size for f in folder.iterdir()]
+    print(f"cells/: {len(sizes):,} files, {sum(sizes) / 1e6:,.1f} MB, "
+          f"largest {max(sizes) / 1e6:,.1f} MB")
 
 
 def to_wgs84(geoms):
@@ -244,7 +247,7 @@ def main():
     wgs = to_wgs84(np.array(geoms, dtype=object))
     fields = ["pid", "stretch", "cat", "bfs"]
     data = [np.array(v, dtype=np.int64) for v in (ids, stretch, category, municipality)]
-    write_stretches(wgs, ids, stretch, category, municipality, length)
+    write_cells(wgs, ids, category, municipality, length)
     wkb = shapely.to_wkb(wgs)
     write(OUT / "pieces.gpkg", wkb, data, fields, layer="pieces", driver="GPKG",
           geometry_type="LineString", crs="EPSG:4326")
