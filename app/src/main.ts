@@ -7,6 +7,7 @@ import { exportMarks } from "./backup";
 import { isCovered, smooth, type Point } from "./brush";
 import { addCells, loadCells } from "./cells";
 import { setUpImport } from "./importing";
+import { setUpStats } from "./stats";
 import { Marks } from "./marks";
 
 const MIN_MARK_ZOOM = 12;
@@ -110,7 +111,7 @@ function redraw(): void {
     })),
   });
   const km = pieces.reduce((sum, p) => sum + p.metres, 0) / 1000;
-  element("total").textContent = `${km.toFixed(1)} km walked`;
+  element("total").textContent = `${km.toFixed(1)} km · Stats`;
   undoButton.disabled = !marks.canUndo;
 }
 
@@ -263,6 +264,7 @@ function paint(points: Point[], erase: boolean): void {
 undoButton.addEventListener("click", () => change(() => marks.undo()));
 element("export").addEventListener("click", () => exportMarks(marks.all()));
 setUpImport(map, marks, change, say);
+setUpStats(map, marks, say);
 
 const confirmClear = element<HTMLDialogElement>("confirm-clear");
 element("clear").addEventListener("click", () => {

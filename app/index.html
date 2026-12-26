@@ -21,6 +21,22 @@
         </div>
       </form>
     </dialog>
+    <dialog id="stats">
+      <header>
+        <h2 id="list-title"></h2>
+        <button id="list-close">Map</button>
+      </header>
+      <p id="list-total"></p>
+      <ul id="stats-list"></ul>
+    </dialog>
+    <section id="stats-bar" hidden>
+      <div><h2 id="stats-title"></h2><p id="stats-total"></p></div>
+      <div>
+        <button id="stats-back" hidden>Back</button>
+        <button id="stats-show-list">List</button>
+        <button id="stats-close">Close</button>
+      </div>
+    </section>
     <section id="review" hidden>
       <p><span class="swatch sure"></span>Matched: <b id="sure-km"></b></p>
       <label><input id="doubtful" type="checkbox" /><span class="swatch doubtful"></span>Include doubtful: <b id="doubtful-km"></b></label>
@@ -32,7 +48,7 @@
         <button data-mode="mark" aria-pressed="false">Mark</button>
         <button data-mode="erase" aria-pressed="false">Erase</button>
       </div>
-      <span id="total"></span>
+      <button id="total"></button>
       <button id="undo" disabled>Undo</button>
       <button id="export">Export</button>
       <button id="import">Import</button>

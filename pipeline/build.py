@@ -122,6 +122,38 @@ def load_municipalities():
     return polygons, info
 
 
+def outlines(polygons):
+    """For each area: a simplified outline, its extent and a point for its label (WGS84)."""
+    # Simplifies neighbours together, so shared borders stay shared.
+    simple = shapely.coverage_simplify(polygons, 60)
+    largest = [max(shapely.get_parts(p), key=shapely.area) for p in polygons]
+    labels = shapely.get_coordinates(to_wgs84(shapely.point_on_surface(largest)))
+    geometry = to_wgs84(simple)
+    return [
+        {"bbox": np.round(box, 4).tolist(), "label": np.round(label, 4).tolist(),
+         "geometry": json.loads(shapely.to_geojson(shapely.set_precision(g, 1e-5)))}
+        for g, box, label in zip(geometry, shapely.bounds(geometry), labels)
+    ]
+
+
+def write_coverage(polygons, info, totals):
+    """Trail length per municipality, with canton names and outlines for the map."""
+    meta, _, geoms, fields = read(BOUNDS, layer="tlm_kantonsgebiet",
+                                  columns=["kantonsnummer", "name"])
+    columns = dict(zip(meta["fields"], fields))
+    shapes = outlines(shapely.force_2d(shapely.from_wkb(geoms)))
+    cantons = {int(k): {"name": str(n), **shape}
+               for k, n, shape in zip(columns["kantonsnummer"], columns["name"], shapes)}
+    municipalities = [
+        {"bfs": b, "name": n, "canton": k, "metres": round(totals[b]), **shape}
+        for (b, n, k), shape in zip(info, outlines(polygons)) if totals[b] > 0
+    ]
+    (OUT / "coverage.json").write_text(json.dumps(
+        {"cantons": cantons, "municipalities": municipalities},
+        ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"coverage: {len(cantons)} cantons, {len(municipalities):,} municipalities with trails")
+
+
 def split_by_municipality(lines, polygons):
     """Yield (line index, municipality index or -1, geometry)."""
     tree = shapely.STRtree(polygons)
@@ -240,9 +272,7 @@ def main():
     totals = defaultdict(float)
     for m, metres in zip(municipality, length):
         totals[m] += metres
-    coverage = [{"bfs": b, "name": n, "canton": k, "metres": round(totals[b])}
-                for b, n, k in info]
-    (OUT / "coverage.json").write_text(json.dumps(coverage, ensure_ascii=False))
+    write_coverage(polygons, info, totals)
 
     wgs = to_wgs84(np.array(geoms, dtype=object))
     fields = ["pid", "stretch", "cat", "bfs"]

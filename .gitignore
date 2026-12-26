@@ -3,3 +3,4 @@ node_modules/
 dist/
 app/public/trails.pmtiles
 app/public/cells
+app/public/coverage.json
