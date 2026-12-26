@@ -3,6 +3,13 @@ import { Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
+import { exportMarks, readBackup } from "./backup";
+import { isCovered, smooth, type Point } from "./brush";
+import { Marks } from "./marks";
+import { loadStretch } from "./stretches";
+
+const MIN_MARK_ZOOM = 12;
+const MIN_STROKE_PX = 16; // shorter strokes are taps or jitter, and do nothing
 
 maplibregl.setWorkerUrl(workerUrl);
 maplibregl.addProtocol("pmtiles", new Protocol().tile);
@@ -16,6 +23,8 @@ const map = new maplibregl.Map({
   hash: true,
   dragRotate: false,
   pitchWithRotate: false,
+  touchPitch: false, // otherwise a two-finger drag tilts the map instead of moving it
+  maxPitch: 0,
   style: {
     version: 8,
     sources: {
@@ -29,6 +38,8 @@ const map = new maplibregl.Map({
         attribution: '© <a href="https://www.swisstopo.admin.ch">swisstopo</a>',
       },
       trails: { type: "vector", url: `pmtiles://${trails}` },
+      walked: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
+      stroke: { type: "geojson", data: { type: "FeatureCollection", features: [] } },
     },
     layers: [
       { id: "swisstopo", type: "raster", source: "swisstopo" },
@@ -45,9 +56,219 @@ const map = new maplibregl.Map({
           "line-opacity": 0.75,
         },
       },
+      {
+        id: "walked",
+        type: "line",
+        source: "walked",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": "#8b00c9",
+          "line-width": ["interpolate", ["linear"], ["zoom"], 7, 1.5, 12, 4, 16, 9],
+        },
+      },
+      {
+        id: "stroke",
+        type: "line",
+        source: "stroke",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#8b00c9", "line-width": 28, "line-opacity": 0.3 },
+      },
     ],
   },
 });
 
 map.touchZoomRotate.disableRotation();
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }));
+
+const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const undoButton = element<HTMLButtonElement>("undo");
+const fileInput = element<HTMLInputElement>("file");
+const toast = element("toast");
+
+let toastTimer = 0;
+function say(message: string): void {
+  toast.textContent = message;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (toast.hidden = true), 3000);
+}
+
+const marks = await Marks.open();
+void navigator.storage?.persist?.();
+await map.once("load");
+
+function redraw(): void {
+  const pieces = marks.all();
+  map.getSource<maplibregl.GeoJSONSource>("walked")!.setData({
+    type: "FeatureCollection",
+    features: pieces.map((p) => ({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: p.coords },
+    })),
+  });
+  const km = pieces.reduce((sum, p) => sum + p.metres, 0) / 1000;
+  element("total").textContent = `${km.toFixed(1)} km walked`;
+  undoButton.disabled = !marks.canUndo;
+}
+
+// Changes run one after another, so quick strokes can't overtake each other.
+let queue = Promise.resolve();
+function change(action: () => Promise<unknown>): void {
+  queue = queue
+    .then(async () => {
+      await action();
+      redraw();
+    })
+    .catch((error: Error) => say(`Failed: ${error.message}`));
+}
+
+// --- Brush: in Mark and Erase mode one finger paints, two fingers move the map. ---
+
+type Mode = "move" | "mark" | "erase";
+let mode: Mode = "move";
+const modeButtons = document.querySelectorAll<HTMLButtonElement>("[data-mode]");
+for (const button of modeButtons) {
+  button.addEventListener("click", () => {
+    mode = button.dataset.mode as Mode;
+    for (const b of modeButtons) b.setAttribute("aria-pressed", String(b === button));
+    cancelStroke();
+    map.getCanvas().style.cursor = mode === "move" ? "" : "crosshair";
+    if (mode !== "move" && map.getZoom() < MIN_MARK_ZOOM) say("Zoom in to mark trails");
+  });
+}
+
+// Stop a single finger or the mouse from dragging the map while painting.
+map.on("touchstart", (e) => {
+  if (mode !== "move" && e.points.length === 1) e.preventDefault();
+});
+map.on("mousedown", (e) => {
+  if (mode !== "move") e.preventDefault();
+});
+
+// With a mouse or touchpad, dragging with the right button moves the map in every mode.
+let panFrom: Point | undefined;
+map.getCanvasContainer().addEventListener("contextmenu", (e) => e.preventDefault());
+map.getCanvasContainer().addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "mouse" && e.button === 2) panFrom = [e.clientX, e.clientY];
+});
+window.addEventListener("pointermove", (e) => {
+  if (!panFrom) return;
+  if (!(e.buttons & 2)) return void (panFrom = undefined);
+  map.panBy([panFrom[0] - e.clientX, panFrom[1] - e.clientY], { animate: false });
+  panFrom = [e.clientX, e.clientY];
+});
+
+let stroke: Point[] | undefined;
+let pointer: number | undefined;
+const fingers = new Set<number>();
+const container = map.getCanvasContainer();
+
+function position(e: PointerEvent): Point {
+  const box = container.getBoundingClientRect();
+  return [e.clientX - box.left, e.clientY - box.top];
+}
+
+function showStroke(points: Point[]): void {
+  map.getSource<maplibregl.GeoJSONSource>("stroke")!.setData({
+    type: "FeatureCollection",
+    features:
+      points.length < 2
+        ? []
+        : [
+            {
+              type: "Feature",
+              properties: {},
+              geometry: {
+                type: "LineString",
+                coordinates: points.map((p) => map.unproject(p).toArray()),
+              },
+            },
+          ],
+  });
+}
+
+function cancelStroke(): void {
+  stroke = undefined;
+  pointer = undefined;
+  showStroke([]);
+}
+
+container.addEventListener("pointerdown", (e) => {
+  fingers.add(e.pointerId);
+  // A second finger means pinching or panning, so nothing gets painted.
+  if (fingers.size > 1) return cancelStroke();
+  if (mode === "move" || e.button !== 0) return;
+  if (map.getZoom() < MIN_MARK_ZOOM) return say("Zoom in to mark trails");
+  pointer = e.pointerId;
+  stroke = [position(e)];
+});
+window.addEventListener("pointermove", (e) => {
+  if (!stroke || e.pointerId !== pointer) return;
+  stroke.push(position(e));
+  showStroke(stroke);
+});
+window.addEventListener("pointercancel", (e) => {
+  fingers.delete(e.pointerId);
+  if (e.pointerId === pointer) cancelStroke();
+});
+window.addEventListener("pointerup", (e) => {
+  fingers.delete(e.pointerId);
+  if (!stroke || e.pointerId !== pointer) return;
+  const points = smooth(stroke);
+  const length = points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p[0] - points[i][0], p[1] - points[i][1]), 0);
+  cancelStroke();
+  if (length >= MIN_STROKE_PX) paint(points, mode === "erase");
+});
+
+const project = (line: number[][]): Point[] =>
+  line.map((c) => {
+    const p = map.project(c as [number, number]);
+    return [p.x, p.y];
+  });
+
+/** Mark or erase the pieces under the stroke. */
+function paint(points: Point[], erase: boolean): void {
+  if (erase) {
+    change(() => marks.remove(marks.all().filter((p) => isCovered([project(p.coords)], points))));
+    return;
+  }
+
+  // Collect the visible parts of every piece, then keep those the stroke ran along.
+  type Visible = { stretch: number; parts: Point[][] };
+  const pieces = new Map<number, Visible>();
+  for (const feature of map.queryRenderedFeatures({ layers: ["trails"] })) {
+    const g = feature.geometry;
+    const lines =
+      g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+    const { pid, stretch } = feature.properties;
+    const piece: Visible = pieces.get(pid) ?? { stretch, parts: [] };
+    piece.parts.push(...lines.map(project));
+    pieces.set(pid, piece);
+  }
+  const chosen = [...pieces]
+    .filter(([, piece]) => isCovered(piece.parts, points))
+    .map(([pid, piece]) => ({ pid, stretch: piece.stretch }));
+  if (chosen.length === 0) return;
+
+  change(async () => {
+    const pids = new Set(chosen.map((c) => c.pid));
+    const stretches = await Promise.all([...new Set(chosen.map((c) => c.stretch))].map(loadStretch));
+    await marks.add(stretches.flat().filter((p) => pids.has(p.pid)));
+  });
+}
+
+undoButton.addEventListener("click", () => change(() => marks.undo()));
+element("export").addEventListener("click", () => exportMarks(marks.all()));
+element("import").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files?.[0];
+  fileInput.value = "";
+  if (!file) return;
+  change(async () => {
+    const added = await marks.add(await readBackup(file));
+    say(`Imported ${added} new pieces`);
+  });
+});
+
+redraw();

@@ -7,12 +7,13 @@
     uv run pipeline/build.py
 
 Expects the unzipped GeoPackages in data/trails and data/boundaries.
-Writes data/out/pieces.gpkg (WGS84), data/out/coverage.json and data/out/trails.pmtiles.
+Writes data/out/pieces.gpkg (WGS84), coverage.json, trails.pmtiles and stretches/*.json.
 """
 
 import hashlib
 import json
 import math
+import shutil
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -27,6 +28,7 @@ BOUNDS = ROOT / "data/boundaries/swissBOUNDARIES3D.gpkg"
 OUT = ROOT / "data/out"
 
 MAX_PIECE_M = 100.0
+SHARDS = 2048  # must match app/src/stretches.ts
 CATEGORIES = {"Wanderweg": 1, "Bergwanderweg": 2, "Alpinwanderweg": 3}
 
 
@@ -161,6 +163,32 @@ def piece_id(line):
     return int.from_bytes(hashlib.blake2b(key, digest_size=6).digest(), "big")
 
 
+def make_unique(ids):
+    """Re-hash the rare repeats (slivers a few centimetres long), so every piece has its own ID."""
+    seen = set()
+    for i, pid in enumerate(ids):
+        while pid in seen:
+            digest = hashlib.blake2b(pid.to_bytes(6, "big"), digest_size=6).digest()
+            pid = int.from_bytes(digest, "big")
+        seen.add(pid)
+        ids[i] = pid
+
+
+def write_stretches(geoms, ids, stretch, category, municipality, length):
+    """Index for the app: all pieces of a stretch, in files named by stretch modulo SHARDS."""
+    shards = defaultdict(lambda: defaultdict(list))
+    for g, pid, s, cat, bfs, metres in zip(geoms, ids, stretch, category, municipality, length):
+        coords = np.round(shapely.get_coordinates(g), 6).tolist()
+        shards[s % SHARDS][s].append([pid, round(float(metres), 1), cat, bfs, coords])
+    folder = OUT / "stretches"
+    shutil.rmtree(folder, ignore_errors=True)
+    folder.mkdir()
+    for n, content in shards.items():
+        (folder / f"{n}.json").write_text(json.dumps(content, separators=(",", ":")))
+    size = sum(f.stat().st_size for f in folder.iterdir())
+    print(f"stretches/: {len(shards):,} files, {size / 1e6:,.1f} MB")
+
+
 def to_wgs84(geoms):
     """swisstopo's published approximation formulas for LV95 to WGS84 (about 1 m accuracy)."""
     def convert(c):
@@ -193,6 +221,7 @@ def main():
             municipality.append(info[polygon][0] if polygon >= 0 else 0)
             length.append(piece.length)
     length = np.array(length)
+    make_unique(ids)
 
     per_stretch = defaultdict(float)
     for s, metres in zip(stretch, length):
@@ -215,6 +244,7 @@ def main():
     wgs = to_wgs84(np.array(geoms, dtype=object))
     fields = ["pid", "stretch", "cat", "bfs"]
     data = [np.array(v, dtype=np.int64) for v in (ids, stretch, category, municipality)]
+    write_stretches(wgs, ids, stretch, category, municipality, length)
     wkb = shapely.to_wkb(wgs)
     write(OUT / "pieces.gpkg", wkb, data, fields, layer="pieces", driver="GPKG",
           geometry_type="LineString", crs="EPSG:4326")
@@ -223,7 +253,7 @@ def main():
           geometry_type="LineString", crs="EPSG:4326",
           dataset_options={"MINZOOM": 8, "MAXZOOM": 14,
                            "MAX_SIZE": 2_000_000, "MAX_FEATURES": 1_000_000})
-    for f in sorted(OUT.iterdir()):
+    for f in sorted(p for p in OUT.iterdir() if p.is_file()):
         print(f"{f.name}: {f.stat().st_size / 1e6:,.1f} MB")
 
 

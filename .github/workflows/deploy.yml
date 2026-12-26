@@ -29,7 +29,9 @@ jobs:
         id: tiles
         uses: actions/cache/restore@v6
         with:
-          path: data/out/trails.pmtiles
+          path: |
+            data/out/trails.pmtiles
+            data/out/stretches
           key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
           restore-keys: tiles-${{ hashFiles('pipeline/build.py') }}-
 
@@ -52,7 +54,9 @@ jobs:
         if: steps.tiles.outputs.cache-matched-key == '' || inputs.fresh_data
         uses: actions/cache/save@v6
         with:
-          path: data/out/trails.pmtiles
+          path: |
+            data/out/trails.pmtiles
+            data/out/stretches
           key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
 
       - uses: actions/setup-node@v7
@@ -65,7 +69,7 @@ jobs:
         working-directory: app
         run: |
           mkdir -p public
-          cp ../data/out/trails.pmtiles public/trails.pmtiles
+          cp -r ../data/out/trails.pmtiles ../data/out/stretches public/
           npm ci
           npm run build
 

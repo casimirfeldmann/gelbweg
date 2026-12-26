@@ -3,10 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#e8a800" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icon-192.png" />
     <title>Gelbweg</title>
   </head>
   <body>
     <div id="map"></div>
+    <div id="toast" role="status" hidden></div>
+    <nav>
+      <div class="modes" role="group" aria-label="Mode">
+        <button data-mode="move" aria-pressed="true">Move</button>
+        <button data-mode="mark" aria-pressed="false">Mark</button>
+        <button data-mode="erase" aria-pressed="false">Erase</button>
+      </div>
+      <span id="total"></span>
+      <button id="undo" disabled>Undo</button>
+      <button id="export">Export</button>
+      <button id="import">Import</button>
+      <input id="file" type="file" accept=".json,application/json" hidden />
+    </nav>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

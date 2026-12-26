@@ -17,8 +17,8 @@ No backend, no accounts. Online use only.
 
 - **Piece:** the unit that is stored. Trails are cut at hiking-trail junctions, at
   municipal boundaries, and into short lengths.
-- **Stretch:** what a tap selects, from one junction to the next. It may hold several pieces.
-- A stretch can be partly walked.
+- **Stretch:** from one junction to the next. It may hold several pieces and groups them in
+  the data files.
 
 ## Data pipeline (runs on a laptop)
 
@@ -30,10 +30,12 @@ No backend, no accounts. Online use only.
 
 ## Features
 
-- **Tap:** toggle a stretch. Long-press toggles one piece.
+- **Input is the brush and GPX import only.** Tapping does nothing.
+- **Move** (default): drag to pan, so browsing can't change marks.
+- **Mark and Erase:** drag along trails with one finger to paint the pieces; two fingers
+  move the map. With a mouse, right-drag moves the map in every mode.
 - **GPX import:** many files at once. Marks the pieces that lie mostly within about 25 m
   of a track. Review on the map before saving, with doubtful matches flagged.
-- **Route to mark:** tap start and end, preview, adjust with via points, confirm.
 - **Undo** for every change.
 - **Display:** walked in a strong contrasting colour, unwalked visible but subtle.
 - **Coverage:** walked km / total km per canton and municipality.
@@ -43,10 +45,9 @@ No backend, no accounts. Online use only.
 
 1. **Data check:** run the pipeline on one area. Check that junctions connect; measure sizes.
 2. **Map:** background map and trails on the phone.
-3. **Tap marking:** saved locally, with export and import. Usable from here.
+3. **Brush marking:** saved locally, with export and import. Usable from here.
 4. **GPX import.**
-5. **Route to mark.**
-6. **All of Switzerland, plus coverage.**
+5. **All of Switzerland, plus coverage.**
 
 ## Milestone 1 results (whole country, trail data of July 2026)
 
@@ -55,7 +56,9 @@ No backend, no accounts. Online use only.
 - 931,604 pieces and 63,971 stretches. Stretch length: median 720 m, 95% under 3.2 km,
   longest 31 km.
 - Display tiles (PMTiles, zoom 8-14): 189 MB. The phone only fetches the tiles in view.
-- 3 pairs of pieces about 10 cm long share an ID. To fix before marks are stored.
+- The few slivers that shared an ID are re-hashed, so IDs are unique.
+- Stretch index for marking: 2048 JSON files, 232 MB. With the tiles the site is about
+  420 MB of the 1 GB GitHub Pages limit.
 - Milestone 2 screenshots show no obvious trails missing at zoom 8 or 9. Trails are hidden
   below zoom 8.
 - The tiles are too big to commit, so the deploy workflow builds and caches them.

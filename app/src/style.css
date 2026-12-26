@@ -1,1 +1,14 @@
-html, body, #map { margin: 0; height: 100%; }
+html, body { margin: 0; height: 100%; font: 14px system-ui, sans-serif; }
+body { display: flex; flex-direction: column; height: 100dvh; }
+#map { flex: 1; min-height: 0; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+#total { flex: 1; }
+.modes { display: flex; flex-basis: 100%; }
+.modes button { flex: 1; border-radius: 0; }
+.modes button:first-child { border-radius: 6px 0 0 6px; }
+.modes button:last-child { border-radius: 0 6px 6px 0; }
+.modes button[aria-pressed="true"] { background: #222; border-color: #222; color: #fff; }
+button { font: inherit; padding: 8px 12px; border: 1px solid #bbb; border-radius: 6px; background: #fff; color: #222; }
+button:disabled { opacity: 0.4; }
+#toast { position: fixed; z-index: 1; left: 50%; bottom: 160px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: #222; color: #fff; white-space: nowrap; }
+#toast[hidden] { display: none; }
