@@ -20,9 +20,21 @@ maplibregl.addProtocol("pmtiles", new Protocol().tile);
 
 const trails = new URL("trails.pmtiles", document.baseURI).href;
 
+// Reopen where the app was left. A first visit starts close enough for trails to show.
+const VIEW_KEY = "gelbweg.view";
+function lastView(): { center: [number, number]; zoom: number } {
+  try {
+    const view = JSON.parse(localStorage.getItem(VIEW_KEY) ?? "null");
+    if (view?.center?.every(Number.isFinite) && Number.isFinite(view.zoom)) return view;
+  } catch {
+    // unreadable: use the default
+  }
+  return { center: [7.87, 46.68], zoom: 10 };
+}
+
 const map = new maplibregl.Map({
   container: "map",
-  bounds: [5.95, 45.81, 10.5, 47.81],
+  ...lastView(),
   maxZoom: 18,
   hash: true,
   dragRotate: false,
@@ -82,6 +94,12 @@ const map = new maplibregl.Map({
 });
 
 map.touchZoomRotate.disableRotation();
+map.on("moveend", () => {
+  // The statistics map has its own camera, which shouldn't be remembered.
+  if (!document.getElementById("stats-bar")!.hidden) return;
+  const view = { center: map.getCenter().toArray(), zoom: map.getZoom() };
+  localStorage.setItem(VIEW_KEY, JSON.stringify(view));
+});
 map.addControl(new maplibregl.GeolocateControl({ trackUserLocation: true }));
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
