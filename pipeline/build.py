@@ -220,6 +220,10 @@ def write_cells(geoms, ids, category, municipality, length):
     for key, rows in cells.items():
         (folder / f"{key}.json").write_text(json.dumps(rows, separators=(",", ":")))
     sizes = [f.stat().st_size for f in folder.iterdir()]
+    # Tells the app when to check its saved marks against new data.
+    state = np.array(sorted(zip(ids, municipality)), dtype=np.int64)
+    version = hashlib.blake2b(state.tobytes(), digest_size=8).hexdigest()
+    (folder / "version.json").write_text(json.dumps(version))
     print(f"cells/: {len(sizes):,} files, {sum(sizes) / 1e6:,.1f} MB, "
           f"largest {max(sizes) / 1e6:,.1f} MB")
 

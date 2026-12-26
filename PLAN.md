@@ -38,6 +38,9 @@ No backend, no accounts. Online use only.
   of it is within 25 m of a track running the same way. Partial or loose matches are
   shown as doubtful and left out unless ticked. Review on the map, then save.
 - **Undo** for every change.
+- **Explore view:** walked trails turn grey so unwalked ones stand out.
+- **Backup reminder:** Export is highlighted after 10 unsaved changes or 30 days.
+- **Data updates:** saved marks are matched to the new pieces on the next start.
 - **Display:** walked in a strong contrasting colour, unwalked visible but subtle.
 - **Coverage:** walked km / total km per canton and municipality, opened from the distance
   in the toolbar. Areas are shaded on the map: tap a canton for its municipalities, and a

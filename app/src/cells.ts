@@ -14,7 +14,7 @@ const cache = new Map<string, Promise<Piece[]>>();
 
 async function load(key: string): Promise<Piece[]> {
   const url = new URL(`cells/${key}.json`, document.baseURI);
-  const response = await fetch(url);
+  const response = await fetch(url, { cache: "no-cache" }); // never mix old and new data
   if (response.status === 404) return []; // no trails in this cell
   if (!response.ok) throw new Error(`${url.pathname}: HTTP ${response.status}`);
   const rows: Row[] = await response.json();

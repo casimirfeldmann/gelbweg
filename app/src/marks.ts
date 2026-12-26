@@ -32,6 +32,8 @@ function committed(tx: IDBTransaction): Promise<void> {
 
 export class Marks {
   private readonly history: Change[] = [];
+  /** Called after every change the user makes. */
+  onChange: () => void = () => {};
 
   private constructor(
     private readonly db: IDBDatabase,
@@ -70,16 +72,24 @@ export class Marks {
     return added.length;
   }
 
+  /** For data updates: not something to undo, and earlier changes no longer apply. */
+  async replace(removed: Piece[], added: Piece[]): Promise<void> {
+    await this.apply({ added, removed });
+    this.history.length = 0;
+  }
+
   async undo(): Promise<void> {
     const change = this.history.at(-1);
     if (!change) return;
     await this.apply({ added: change.removed, removed: change.added });
     this.history.pop();
+    this.onChange();
   }
 
   private async record(change: Change): Promise<void> {
     await this.apply(change);
     this.history.push(change);
+    this.onChange();
   }
 
   private async apply({ added, removed }: Change): Promise<void> {

@@ -3,12 +3,17 @@ import { addCells, loadCells } from "./cells";
 import type { Piece } from "./marks";
 
 const NEAR = 25; // a trail this close to the track may have been walked
-const CLOSE = 12; // a confident match is, on average, this close
 const STEP = 5; // spacing of the samples along tracks and pieces
 const MAX_GAP = 200; // don't draw a straight line across a longer gap in the recording
 const MIN_COSINE = 0.6; // trail and track must be within about 50 degrees of each other
-const SURE = 0.8; // share of a piece near the track for a confident match
-const MAYBE = 0.5; // ... and for a doubtful one
+
+export interface Limits {
+  near: number; // metres, at most NEAR
+  close: number; // a confident match is, on average, this close
+  sure: number; // share of a piece near the track for a confident match
+  maybe: number; // ... and for a doubtful one
+}
+const GPS: Limits = { near: NEAR, close: 12, sure: 0.8, maybe: 0.5 };
 
 export type Track = [number, number][]; // lon, lat
 type XY = [number, number];
@@ -53,7 +58,7 @@ function segment(a: XY, b: XY): Segment | undefined {
 }
 
 /** Grid of track segments for quick "what is near this point" lookups. */
-class TrackIndex {
+export class TrackIndex {
   private readonly grid = new Map<string, Segment[]>();
   readonly cells = new Set<string>(); // data files the tracks pass through
 
@@ -100,7 +105,11 @@ class TrackIndex {
   }
 }
 
-function judge(piece: Piece, index: TrackIndex): "sure" | "doubtful" | undefined {
+export function judge(
+  piece: Piece,
+  index: TrackIndex,
+  limits: Limits = GPS,
+): "sure" | "doubtful" | undefined {
   let total = 0;
   let near = 0;
   let offset = 0;
@@ -113,14 +122,14 @@ function judge(piece: Piece, index: TrackIndex): "sure" | "doubtful" | undefined
       const d = ((n + 0.5) / samples) * s.length;
       const away = index.distance(s.a[0] + s.dx * d, s.a[1] + s.dy * d, s.dx, s.dy);
       total += s.length / samples;
-      if (away > NEAR) continue;
+      if (away > limits.near) continue;
       near += s.length / samples;
       offset += (away * s.length) / samples;
     }
   }
   const share = total ? near / total : 0;
-  if (share < MAYBE) return;
-  return share >= SURE && offset / near <= CLOSE ? "sure" : "doubtful";
+  if (share < limits.maybe) return;
+  return share >= limits.sure && offset / near <= limits.close ? "sure" : "doubtful";
 }
 
 export interface Matches {

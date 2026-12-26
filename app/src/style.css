@@ -36,5 +36,9 @@ button.danger { background: #c62828; border-color: #c62828; color: #fff; }
 #stats-list { flex: 1; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
 #stats-list button { display: grid; grid-template-columns: 1fr auto; gap: 4px; width: 100%; border: 0; border-bottom: 1px solid #ddd; border-radius: 0; text-align: left; }
 #stats-list progress { grid-column: 1 / -1; width: 100%; height: 6px; accent-color: #8b00c9; }
+#explore { position: fixed; z-index: 1; top: 10px; left: 10px; box-shadow: 0 0 0 2px rgb(0 0 0 / 0.1); }
+#explore[aria-pressed="true"] { background: #222; border-color: #222; color: #fff; }
+#export.due { border-color: #c62828; color: #c62828; font-weight: 600; }
+#export.due::after { content: " •"; }
 #toast { position: fixed; z-index: 1; left: 50%; bottom: 160px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: #222; color: #fff; white-space: nowrap; }
 #toast[hidden] { display: none; }

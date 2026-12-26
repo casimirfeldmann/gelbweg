@@ -189,6 +189,7 @@ export function setUpStats(
     };
     setTrailsVisible(false);
     nav.hidden = true;
+    element("explore").hidden = true;
     bar.hidden = false;
     map.resize();
     country(data, walked);
@@ -203,6 +204,7 @@ export function setUpStats(
     setTrailsVisible(true);
     bar.hidden = true;
     nav.hidden = false;
+    element("explore").hidden = false;
     map.resize();
     restore?.();
     if (bounds) map.fitBounds(bounds, { padding: 20, animate: false });

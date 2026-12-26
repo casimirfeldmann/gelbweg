@@ -7,6 +7,8 @@ import { exportMarks } from "./backup";
 import { isCovered, smooth, type Point } from "./brush";
 import { addCells, loadCells } from "./cells";
 import { setUpImport } from "./importing";
+import { refreshMarks } from "./refresh";
+import { needsBackup, noteChange, noteExport } from "./reminder";
 import { setUpStats } from "./stats";
 import { Marks } from "./marks";
 
@@ -113,6 +115,7 @@ function redraw(): void {
   const km = pieces.reduce((sum, p) => sum + p.metres, 0) / 1000;
   element("total").textContent = `${km.toFixed(1)} km · Stats`;
   undoButton.disabled = !marks.canUndo;
+  element("export").classList.toggle("due", pieces.length > 0 && needsBackup());
 }
 
 // Changes run one after another, so quick strokes can't overtake each other.
@@ -262,7 +265,12 @@ function paint(points: Point[], erase: boolean): void {
 }
 
 undoButton.addEventListener("click", () => change(() => marks.undo()));
-element("export").addEventListener("click", () => exportMarks(marks.all()));
+element("export").addEventListener("click", () => {
+  exportMarks(marks.all());
+  noteExport();
+  redraw();
+});
+marks.onChange = noteChange;
 setUpImport(map, marks, change, say);
 setUpStats(map, marks, say);
 
@@ -278,4 +286,18 @@ confirmClear.addEventListener("close", () => {
   if (confirmClear.returnValue === "clear") change(() => marks.remove(marks.all()));
 });
 
+// Explore view: grey out what has been walked, so that the rest stands out.
+const exploreButton = element<HTMLButtonElement>("explore");
+function setExplore(on: boolean): void {
+  exploreButton.setAttribute("aria-pressed", String(on));
+  map.setPaintProperty("walked", "line-color", on ? "#8c8c8c" : "#8b00c9");
+  map.setPaintProperty("trails", "line-opacity", on ? 1 : 0.75);
+  localStorage.setItem("gelbweg.explore", on ? "1" : "");
+}
+exploreButton.addEventListener("click", () =>
+  setExplore(exploreButton.getAttribute("aria-pressed") !== "true"),
+);
+setExplore(!!localStorage.getItem("gelbweg.explore"));
+
 redraw();
+change(() => refreshMarks(marks));

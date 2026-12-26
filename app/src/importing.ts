@@ -4,6 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import { readBackup } from "./backup";
 import { matchTracks, parseGpx, type Matches, type Track } from "./gpx";
 import type { Marks, Piece } from "./marks";
+import { refreshMarks } from "./refresh";
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -73,7 +74,10 @@ export function setUpImport(
         if (text.trimStart().startsWith("<")) found.push(...parseGpx(text));
         else {
           const pieces = await readBackup(file);
-          change(async () => say(`Restored ${await marks.add(pieces)} new pieces`));
+          change(async () => {
+            say(`Restored ${await marks.add(pieces)} new pieces`);
+            await refreshMarks(marks, true);
+          });
           restored++;
         }
       } catch (error) {
