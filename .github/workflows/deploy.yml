@@ -1,0 +1,83 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      fresh_data:
+        description: Download the trail data again and rebuild the tiles
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore tiles
+        id: tiles
+        uses: actions/cache/restore@v6
+        with:
+          path: data/out/trails.pmtiles
+          key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
+          restore-keys: tiles-${{ hashFiles('pipeline/build.py') }}-
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        if: steps.tiles.outputs.cache-matched-key == '' || inputs.fresh_data
+
+      - name: Build tiles
+        if: steps.tiles.outputs.cache-matched-key == '' || inputs.fresh_data
+        run: |
+          base=https://data.geo.admin.ch
+          mkdir -p data/trails data/boundaries
+          curl -sSfo trails.zip $base/ch.swisstopo.swisstlm3d-wanderwege/swisstlm3d-wanderwege/swisstlm3d-wanderwege_2056_5728.gpkg.zip
+          curl -sSfo boundaries.zip $base/ch.swisstopo.swissboundaries3d/swissboundaries3d_2027-01/swissboundaries3d_2027-01_2056_5728.gpkg.zip
+          unzip -q trails.zip -d data/trails
+          unzip -q boundaries.zip -d data/boundaries
+          rm trails.zip boundaries.zip
+          /usr/bin/time -v uv run pipeline/build.py
+
+      - name: Save tiles
+        if: steps.tiles.outputs.cache-matched-key == '' || inputs.fresh_data
+        uses: actions/cache/save@v6
+        with:
+          path: data/out/trails.pmtiles
+          key: tiles-${{ hashFiles('pipeline/build.py') }}-${{ github.run_id }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Build app
+        working-directory: app
+        run: |
+          cp --remove-destination ../data/out/trails.pmtiles public/trails.pmtiles
+          npm ci
+          npm run build
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

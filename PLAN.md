@@ -1,0 +1,77 @@
+# Gelbweg: a map of the trails you've walked
+
+A personal, installable web app for an Android phone. Mark the official hiking trails
+you've walked, see what is left to explore, and get coverage by canton and municipality.
+No backend, no accounts. Online use only.
+
+## Stack
+
+- TypeScript, Vite, MapLibre GL JS, a PWA plugin
+- Background map: swisstopo topographic map tiles
+- Trails: swissTLM3D hiking trails (GeoPackage, attribution required)
+- Boundaries: swissBOUNDARIES3D
+- Storage: IndexedDB
+- Hosting: static (for example GitHub Pages)
+
+## Pieces and stretches
+
+- **Piece:** the unit that is stored. Trails are cut at hiking-trail junctions, at
+  municipal boundaries, and into short lengths.
+- **Stretch:** what a tap selects, from one junction to the next. It may hold several pieces.
+- A stretch can be partly walked.
+
+## Data pipeline (runs on a laptop)
+
+1. Convert the trails to WGS84.
+2. Cut them into pieces.
+3. Give each piece an ID derived from its geometry, plus length, trail category,
+   municipality and stretch.
+4. Produce display tiles (PMTiles), a routing graph and coverage totals.
+
+## Features
+
+- **Tap:** toggle a stretch. Long-press toggles one piece.
+- **GPX import:** many files at once. Marks the pieces that lie mostly within about 25 m
+  of a track. Review on the map before saving, with doubtful matches flagged.
+- **Route to mark:** tap start and end, preview, adjust with via points, confirm.
+- **Undo** for every change.
+- **Display:** walked in a strong contrasting colour, unwalked visible but subtle.
+- **Coverage:** walked km / total km per canton and municipality.
+- **Backup:** export and import a file.
+
+## Milestones
+
+1. **Data check:** run the pipeline on one area. Check that junctions connect; measure sizes.
+2. **Map:** background map and trails on the phone.
+3. **Tap marking:** saved locally, with export and import. Usable from here.
+4. **GPX import.**
+5. **Route to mark.**
+6. **All of Switzerland, plus coverage.**
+
+## Milestone 1 results (whole country, trail data of July 2026)
+
+- 67,020 km of trails; effectively all in one connected network (10 in total).
+- No dead end lies within 0.5 m of a network it isn't connected to.
+- 931,604 pieces and 63,971 stretches. Stretch length: median 720 m, 95% under 3.2 km,
+  longest 31 km.
+- Display tiles (PMTiles, zoom 8-14): 189 MB. The phone only fetches the tiles in view.
+- 3 pairs of pieces about 10 cm long share an ID. To fix before marks are stored.
+- Milestone 2 screenshots show no obvious trails missing at zoom 8 or 9. Trails are hidden
+  below zoom 8.
+- The tiles are too big to commit, so the deploy workflow builds and caches them.
+- App: `cd app && npm install && npm run dev`.
+- Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml`.
+- Run with `uv run pipeline/build.py` (about 8 minutes).
+
+## Risks
+
+- **Trail updates** change geometry and so piece IDs. Store each mark's geometry so it
+  can be matched again.
+- **Losing data:** clearing browser data wipes marks. Request persistent storage; export.
+- **Data size:** routing over the whole country may be heavy. If so, load by area.
+- **Tile terms:** check the geo.admin.ch terms of use for attribution and limits.
+
+## Out of scope
+
+Dates, notes, hike grouping, GPS recording, offline maps. Liechtenstein trails are shown
+but not counted in canton coverage.
