@@ -64,7 +64,8 @@ jobs:
       - name: Build app
         working-directory: app
         run: |
-          cp --remove-destination ../data/out/trails.pmtiles public/trails.pmtiles
+          mkdir -p public
+          cp ../data/out/trails.pmtiles public/trails.pmtiles
           npm ci
           npm run build
 
