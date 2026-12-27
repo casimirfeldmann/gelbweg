@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 import { exportMarks } from "./backup";
 import { isCovered, smooth, type Point } from "./brush";
+import type { BrushTarget } from "./brushtarget";
 import { addCells, loadCells } from "./cells";
 import { setUpImport } from "./importing";
 import { refreshMarks } from "./refresh";
@@ -253,10 +254,21 @@ const project = (line: number[][]): Point[] =>
     return [p.x, p.y];
   });
 
+const savedMarks: BrushTarget = {
+  pieces: () => marks.all(),
+  add: (pieces) => marks.add(pieces),
+  remove: (pieces) => marks.remove(pieces),
+};
+let brushTarget = () => savedMarks;
+
 /** Mark or erase the pieces under the stroke. */
 function paint(points: Point[], erase: boolean): void {
+  // Taken now: the trail data may still be loading when the preview has moved on.
+  const target = brushTarget();
   if (erase) {
-    change(() => marks.remove(marks.all().filter((p) => isCovered([project(p.coords)], points))));
+    change(async () => {
+      await target.remove(target.pieces().filter((p) => isCovered([project(p.coords)], points)));
+    });
     return;
   }
 
@@ -280,7 +292,7 @@ function paint(points: Point[], erase: boolean): void {
     for (const [, piece] of chosen) for (const line of piece.lines) for (const c of line) addCells(cells, c);
     const found = (await loadCells(cells)).filter((p) => pids.has(p.pid));
     if (found.length < pids.size) throw new Error("Trail data is out of date, reload the page");
-    await marks.add(found);
+    await target.add(found);
   });
 }
 
@@ -291,7 +303,9 @@ element("export").addEventListener("click", () => {
   redraw();
 });
 marks.onChange = noteChange;
-setUpImport(map, marks, change, say);
+setUpImport(map, marks, change, say, (target) => {
+  brushTarget = target ?? (() => savedMarks);
+});
 setUpStats(map, marks, say);
 
 const confirmClear = element<HTMLDialogElement>("confirm-clear");

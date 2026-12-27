@@ -2,6 +2,7 @@
 import type { Feature } from "geojson";
 import * as maplibregl from "maplibre-gl";
 import { readBackup } from "./backup";
+import type { BrushTarget } from "./brushtarget";
 import { matchTracks, parseGpx, type Matches, type Track } from "./gpx";
 import type { Marks, Piece } from "./marks";
 import { refreshMarks } from "./refresh";
@@ -65,6 +66,7 @@ export function setUpImport(
   marks: Marks,
   change: (action: () => Promise<unknown>) => void,
   say: (message: string) => void,
+  setBrushTarget: (target?: () => BrushTarget) => void,
 ): void {
   addLayers(map);
   const input = element<HTMLInputElement>("file");
@@ -78,6 +80,12 @@ export function setUpImport(
   let steps: Entry[] = []; // the files that can be gone through one by one
   let step: number | undefined; // position in `steps` while doing so
   let busy = false;
+  // Brush corrections made in the list view; one-by-one corrections belong to their file.
+  const manual = { added: new Map<number, Piece>(), removed: new Set<number>() };
+  let undo: (() => void)[] = [];
+  const undoButton = element<HTMLButtonElement>("review-undo");
+  const modes = element("modes");
+  const moveMode = () => modes.querySelector<HTMLButtonElement>('[data-mode="move"]')!.click();
 
   const show = (features: Feature[]) =>
     map
@@ -91,6 +99,12 @@ export function setUpImport(
     pending = undefined;
     focus = undefined;
     entries = [];
+    manual.added.clear();
+    manual.removed.clear();
+    undo = [];
+    setBrushTarget(undefined);
+    moveMode();
+    nav.prepend(modes);
     steps = [];
     leaveSteps();
     fileList.replaceChildren();
@@ -144,6 +158,10 @@ export function setUpImport(
     steps = entries.filter((e) => e.matches.sure.length || e.matches.doubtful.length);
     element("one-by-one").hidden = steps.length < 2;
     list();
+    undoButton.disabled = true;
+    moveMode();
+    element("review-tools").prepend(modes);
+    setBrushTarget(target);
     nav.hidden = true;
     review.hidden = false;
     map.resize();
@@ -186,7 +204,12 @@ export function setUpImport(
   }
 
   function update(): void {
-    pending = union(entries.filter((e) => e.included));
+    const { sure, doubtful } = union(entries.filter((e) => e.included));
+    const edited = new Set([...manual.added.keys(), ...manual.removed]);
+    pending = {
+      sure: [...sure.filter((p) => !edited.has(p.pid)), ...manual.added.values()],
+      doubtful: doubtful.filter((p) => !edited.has(p.pid)),
+    };
     includeDoubtful.disabled = pending.doubtful.length === 0;
     element("sure-km").textContent = `${km(pending.sure)} km new`;
     element("doubtful-km").textContent = `${km(pending.doubtful)} km`;
@@ -216,14 +239,71 @@ export function setUpImport(
     ]);
   }
 
-  function showStep(index: number): void {
-    step = index;
-    const entry = steps[index];
+  /** Corrections apply to the file being looked at, or else to the import as a whole. */
+  function target(): BrushTarget {
+    const entry = step === undefined ? undefined : steps[step];
+
+    function edit(pieces: Piece[], add: boolean): void {
+      if (!pieces.length || !entries.length) return;
+      const ids = new Set(pieces.map((p) => p.pid));
+      const others = (list: Piece[]) => list.filter((p) => !ids.has(p.pid));
+      const before = {
+        matches: entry?.matches,
+        added: new Map(manual.added),
+        removed: new Set(manual.removed),
+      };
+      if (entry) {
+        const { sure, doubtful } = entry.matches;
+        entry.matches = {
+          sure: add ? [...others(sure), ...pieces] : others(sure),
+          doubtful: others(doubtful),
+        };
+      }
+      for (const p of pieces) {
+        manual.added.delete(p.pid);
+        manual.removed.delete(p.pid);
+        if (entry) continue;
+        if (add) manual.added.set(p.pid, p);
+        else manual.removed.add(p.pid);
+      }
+      undo.push(() => {
+        if (entry) entry.matches = before.matches!;
+        manual.added = before.added;
+        manual.removed = before.removed;
+      });
+      edited();
+    }
+
+    return {
+      pieces: () => {
+        const shown = entry ? entry.matches : pending;
+        return shown ? [...shown.sure, ...shown.doubtful] : [];
+      },
+      add: (pieces) => edit(pieces, true),
+      remove: (pieces) => edit(pieces, false),
+    };
+  }
+
+  function edited(): void {
+    undoButton.disabled = undo.length === 0;
+    update();
+    if (step !== undefined) describeStep();
+  }
+
+  function describeStep(): void {
+    const entry = steps[step!];
+    const index = step!;
     element("step-name").textContent = entry.name;
     const fresh = km(entry.matches.sure);
     const verdict = entry.decided ? (entry.included ? " · accepted" : " · rejected") : "";
     element("step-info").textContent = `${index + 1} of ${steps.length} · ${fresh} km new${verdict}`;
     element<HTMLButtonElement>("step-previous").disabled = index === 0;
+  }
+
+  function showStep(index: number): void {
+    step = index;
+    const entry = steps[index];
+    describeStep();
     review.classList.add("stepping");
     element("sure-label").textContent = "Accepted so far";
     map.resize();
@@ -287,14 +367,18 @@ export function setUpImport(
       .catch((error: Error) => say(`Import failed: ${error.message}`))
       .finally(() => (busy = false));
   });
+  undoButton.addEventListener("click", () => {
+    undo.pop()?.();
+    edited();
+  });
   element("cancel").addEventListener("click", () => {
-    const decisions = entries.filter((e) => e.decided).length;
-    if (decisions && !confirm(`Discard your ${decisions} decisions without saving?`)) return;
+    const unsaved = entries.filter((e) => e.decided).length + undo.length;
+    if (unsaved && !confirm("Discard your choices and corrections without saving?")) return;
     finish();
   });
   // Closing the page would lose the decisions too.
   window.addEventListener("beforeunload", (event) => {
-    if (entries.some((e) => e.decided)) event.preventDefault();
+    if (undo.length || entries.some((e) => e.decided)) event.preventDefault();
   });
   element("save").addEventListener("click", () => {
     if (!pending) return;

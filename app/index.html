@@ -39,6 +39,9 @@
       </div>
     </section>
     <section id="review" hidden>
+      <div id="review-tools">
+        <button id="review-undo" disabled>Undo</button>
+      </div>
       <header>
         <span id="file-count"></span>
         <button id="one-by-one">One by one</button>
@@ -61,7 +64,7 @@
       <div><button id="cancel">Cancel</button><button id="save">Save</button></div>
     </section>
     <nav id="nav">
-      <div class="modes" role="group" aria-label="Mode">
+      <div id="modes" class="modes" role="group" aria-label="Mode">
         <button data-mode="move" aria-pressed="true">Move</button>
         <button data-mode="mark" aria-pressed="false">Mark</button>
         <button data-mode="erase" aria-pressed="false">Erase</button>

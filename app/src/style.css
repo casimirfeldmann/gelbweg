@@ -58,5 +58,7 @@ button.danger { background: #c62828; border-color: #c62828; color: #fff; }
 #step-list { margin-right: auto; }
 #step-accept { background: #00796b; border-color: #00796b; color: #fff; min-width: 90px; }
 #step-reject { min-width: 90px; }
+#review #review-tools { gap: 8px; }
+#review #modes { flex: 1; gap: 0; }
 #toast { position: fixed; z-index: 1; left: 50%; bottom: 160px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: #222; color: #fff; white-space: nowrap; }
 #toast[hidden] { display: none; }

@@ -39,7 +39,7 @@ No backend, no accounts. Online use only.
   shown as doubtful and left out unless ticked. Review on the map, then save.
   Widely spaced points (exported route plans) are joined along the trails first, and a
   doubtful section that closes a hole in the match counts as matched. The preview lists the
-  files, so any of them can be left out, or accepted and rejected one by one.
+  files, so any of them can be left out, or accepted and rejected one by one. Mark and Erase correct the preview before saving.
 - **Undo** for every change.
 - **Explore view:** walked trails turn grey so unwalked ones stand out.
 - **Backup reminder:** Export is highlighted after 10 unsaved changes or 30 days.
