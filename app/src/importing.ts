@@ -18,9 +18,9 @@ const lines = (features: [number, number][][], kind: string): Feature[] =>
 
 function addLayers(map: maplibregl.Map): void {
   map.addSource("preview", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  const layer = (kind: string, color: string, width: number, dash?: number[]) =>
+  const layer = (kind: string, color: string, width: number, dash?: number[], id = kind) =>
     map.addLayer({
-      id: `preview-${kind}`,
+      id: `preview-${id}`,
       type: "line",
       source: "preview",
       filter: ["==", ["get", "kind"], kind],
@@ -30,10 +30,14 @@ function addLayers(map: maplibregl.Map): void {
         ...(dash && { "line-dasharray": dash }),
       },
     });
-  layer("sure", "#00a892", 7);
-  layer("doubtful", "#ff4fa3", 7, [1.5, 1]);
-  layer("track", "#111", 1.5);
-  layer("focus", "#111", 4); // the track of the file picked in the list
+  // The bands are wide enough to show on both sides of the track drawn over them.
+  layer("sure", "#1f5bff", 15);
+  layer("doubtful", "#ff4fa3", 15, [1, 0.7]);
+  // The recording itself: neon green, edged in black to stand out from the forest.
+  layer("track", "#111", 4, undefined, "track-edge");
+  layer("track", "#39ff14", 2);
+  layer("focus", "#111", 8, undefined, "focus-edge");
+  layer("focus", "#39ff14", 5); // the track of the file picked in the list
 }
 
 /** One GPX file in the review, which can be left out. */
