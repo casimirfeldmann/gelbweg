@@ -4,3 +4,7 @@ dist/
 app/public/trails.pmtiles
 app/public/cells
 app/public/coverage.json
+
+# Personal tracks: never commit these to the public repository
+*.gpx
+*.zip

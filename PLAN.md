@@ -37,6 +37,8 @@ No backend, no accounts. Online use only.
 - **GPX import:** many files at once, tracks or routes. A piece is matched when at least 80%
   of it is within 25 m of a track running the same way. Partial or loose matches are
   shown as doubtful and left out unless ticked. Review on the map, then save.
+  Widely spaced points (exported route plans) are joined along the trails first, and a
+  doubtful section that closes a hole in the match counts as matched.
 - **Undo** for every change.
 - **Explore view:** walked trails turn grey so unwalked ones stand out.
 - **Backup reminder:** Export is highlighted after 10 unsaved changes or 30 days.
