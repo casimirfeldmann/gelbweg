@@ -8,3 +8,4 @@ app/public/coverage.json
 # Personal tracks: never commit these to the public repository
 *.gpx
 *.zip
+__pycache__/
