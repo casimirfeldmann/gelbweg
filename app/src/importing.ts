@@ -24,9 +24,12 @@ function addLayers(map: maplibregl.Map): void {
       type: "line",
       source: "preview",
       filter: ["==", ["get", "kind"], kind],
+      // Matches are many short pieces: flat ends would stick out sideways like twigs.
+      layout: { "line-join": "round", "line-cap": dash ? "butt" : "round" },
       paint: {
         "line-color": color,
-        "line-width": width,
+        // Full width close up, thinner when zoomed out.
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, width * 0.4, 14, width],
         ...(dash && { "line-dasharray": dash }),
       },
     });
