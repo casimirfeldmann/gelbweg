@@ -39,7 +39,24 @@
       </div>
     </section>
     <section id="review" hidden>
-      <p><span class="swatch sure"></span>Matched: <b id="sure-km"></b></p>
+      <header>
+        <span id="file-count"></span>
+        <button id="one-by-one">One by one</button>
+        <button id="files-all">All</button>
+        <button id="files-none">None</button>
+      </header>
+      <ul id="file-list"></ul>
+      <div id="step">
+        <b id="step-name"></b>
+        <span id="step-info"></span>
+        <div>
+          <button id="step-list">List</button>
+          <button id="step-previous">Previous</button>
+          <button id="step-reject">Reject</button>
+          <button id="step-accept">Accept</button>
+        </div>
+      </div>
+      <p><span class="swatch sure"></span><span id="sure-label">Matched</span>: <b id="sure-km"></b></p>
       <label><input id="doubtful" type="checkbox" /><span class="swatch doubtful"></span>Include doubtful: <b id="doubtful-km"></b></label>
       <div><button id="cancel">Cancel</button><button id="save">Save</button></div>
     </section>

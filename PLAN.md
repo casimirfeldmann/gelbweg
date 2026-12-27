@@ -38,7 +38,8 @@ No backend, no accounts. Online use only.
   of it is within 25 m of a track running the same way. Partial or loose matches are
   shown as doubtful and left out unless ticked. Review on the map, then save.
   Widely spaced points (exported route plans) are joined along the trails first, and a
-  doubtful section that closes a hole in the match counts as matched.
+  doubtful section that closes a hole in the match counts as matched. The preview lists the
+  files, so any of them can be left out, or accepted and rejected one by one.
 - **Undo** for every change.
 - **Explore view:** walked trails turn grey so unwalked ones stand out.
 - **Backup reminder:** Export is highlighted after 10 unsaved changes or 30 days.

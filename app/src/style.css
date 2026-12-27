@@ -40,5 +40,23 @@ button.danger { background: #c62828; border-color: #c62828; color: #fff; }
 #explore[aria-pressed="true"] { background: #222; border-color: #222; color: #fff; }
 #export.due { border-color: #c62828; color: #c62828; font-weight: 600; }
 #export.due::after { content: " •"; }
+#review header { display: flex; gap: 6px; align-items: center; }
+#file-count { flex: 1; }
+#file-list { margin: 0; padding: 0; list-style: none; max-height: 30dvh; overflow-y: auto; border-block: 1px solid #ddd; }
+#file-list li { display: flex; gap: 8px; align-items: center; padding-left: 4px; }
+#file-list li.focus { background: #eee; }
+#file-list input { width: 20px; height: 20px; flex: none; }
+#file-list button { flex: 1; min-width: 0; display: flex; gap: 8px; justify-content: space-between; border: 0; background: none; text-align: left; }
+#file-list button span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#file-list button span:last-child { flex: none; color: #555; }
+#review #step { display: none; }
+#review.stepping #step { display: grid; gap: 4px; }
+#step > div { justify-content: flex-end; }
+#review.stepping > header, #review.stepping #file-list { display: none; }
+#step-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#step > div { display: flex; gap: 6px; }
+#step-list { margin-right: auto; }
+#step-accept { background: #00796b; border-color: #00796b; color: #fff; min-width: 90px; }
+#step-reject { min-width: 90px; }
 #toast { position: fixed; z-index: 1; left: 50%; bottom: 160px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: #222; color: #fff; white-space: nowrap; }
 #toast[hidden] { display: none; }
