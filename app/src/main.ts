@@ -1,5 +1,5 @@
 import * as maplibregl from "maplibre-gl";
-import { Protocol } from "pmtiles";
+import { PMTiles, Protocol } from "pmtiles";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
@@ -10,15 +10,17 @@ import { setUpImport } from "./importing";
 import { refreshMarks } from "./refresh";
 import { needsBackup, noteChange, noteExport } from "./reminder";
 import { setUpStats } from "./stats";
+import { TrailSource } from "./trailsource";
 import { Marks } from "./marks";
 
 const MIN_MARK_ZOOM = 12;
 const MIN_STROKE_PX = 16; // shorter strokes are taps or jitter, and do nothing
 
 maplibregl.setWorkerUrl(workerUrl);
-maplibregl.addProtocol("pmtiles", new Protocol().tile);
-
 const trails = new URL("trails.pmtiles", document.baseURI).href;
+const protocol = new Protocol();
+protocol.add(new PMTiles(new TrailSource(trails)));
+maplibregl.addProtocol("pmtiles", protocol.tile);
 
 // Reopen where the app was left. A first visit starts close enough for trails to show.
 const VIEW_KEY = "gelbweg.view";
